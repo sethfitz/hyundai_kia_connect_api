@@ -551,9 +551,19 @@ class HyundaiBlueLinkApiUSA(ApiImpl):
         vehicle.ev_battery_is_plugged_in = get_child_value(
             state, "vehicleStatus.evStatus.batteryPlugin"
         )
-        vehicle.ev_charging_power = get_child_value(
-            state, "vehicleStatus.evStatus.batteryStndChrgPower"
-        )
+        # `realTimePower` is instantaneous charging power, and is already what
+        # KiaUvoApiUSA and ApiImplType1 report for `ev_charging_power`.
+        # `batteryStndChrgPower` is *standard* (AC) charge power: it stays at the
+        # AC rate through a DC fast charge, so on its own it never observes one.
+        # It is kept as a fallback because `realTimePower` is absent while the
+        # vehicle is idle, where `batteryStndChrgPower` reports 0.0 — reporting
+        # None there would drop the value for consumers that gate on it.
+        charging_power = get_child_value(state, "vehicleStatus.evStatus.realTimePower")
+        if charging_power is None:
+            charging_power = get_child_value(
+                state, "vehicleStatus.evStatus.batteryStndChrgPower"
+            )
+        vehicle.ev_charging_power = charging_power
         ChargeDict = get_child_value(
             state, "vehicleStatus.evStatus.reservChargeInfos.targetSOClist"
         )
